@@ -1,0 +1,686 @@
+# SecureEntry OTP
+## GSM-Based Two-Step Time-Limited Door Access Control System
+
+**Embedded Systems Project | NXP LPC2148 | ARM7TDMI-S | Embedded C**
+
+---
+
+## 1. Project Overview
+
+SecureEntry OTP is an embedded security and access-control system developed using the NXP LPC2148 ARM7TDMI-S microcontroller. It implements two-step authentication by combining password verification with a time-limited One-Time Password (OTP) delivered through a GSM communication module.
+
+The system requires a registered user to enter a User ID and password through a 4×4 matrix keypad. After successful password verification, the LPC2148 generates a six-digit OTP and sends it to the user's registered mobile number using the SIMCom A7662 GSM module.
+
+The OTP is valid for 60 seconds. The LPC2148 internal Real-Time Clock (RTC) is used to record the OTP generation time and verify its expiry.
+
+User information is maintained in an AT25LC512 SPI EEPROM. A 16×2 LCD provides system instructions and authentication status. An L293D motor driver controls a DC motor to demonstrate door unlocking and locking operations.
+
+The system also supports remote access management through authorized SMS-based BLOCK and UNBLOCK commands.
+
+### Project Information
+
+| Parameter | Description |
+|---|---|
+| Project Name | SecureEntry OTP |
+| Project Category | Embedded Systems / Access Control |
+| Microcontroller | NXP LPC2148 |
+| Processor Core | ARM7TDMI-S |
+| Programming Language | Embedded C |
+| Development IDE | Keil µVision4 |
+| Programming Tool | Flash Magic |
+| GSM Module | SIMCom A7662 |
+| Display | 16×2 LCD |
+| Input Device | 4×4 Matrix Keypad |
+| External Memory | AT25LC512 SPI EEPROM |
+| Motor Driver | L293D |
+| Actuator | DC Motor |
+| Timekeeping | LPC2148 Internal RTC |
+| Authentication | Password + SMS OTP |
+
+---
+
+## 2. Project Objectives
+
+- Develop a microcontroller-based electronic door access-control system.
+- Implement User ID and password authentication.
+- Generate a six-digit OTP after successful password verification.
+- Deliver OTP messages through a GSM module.
+- Enforce a configurable 60-second OTP validity period.
+- Store user information in non-volatile SPI EEPROM.
+- Display authentication instructions and system status through an LCD.
+- Control a DC motor using an L293D motor driver.
+- Implement remote user blocking and unblocking through SMS.
+- Demonstrate UART, SPI, GPIO, RTC, keypad, LCD, and external-interrupt interfacing.
+
+---
+
+## 3. Key Features
+
+### 3.1 Two-Step Authentication
+
+The system combines two authentication stages:
+
+1. Registered User ID and password verification.
+2. Six-digit OTP verification using an SMS sent to the registered mobile number.
+
+### 3.2 Time-Limited OTP
+
+- OTP length: 6 digits.
+- OTP range: 100000–999999.
+- Configured validity: 60 seconds.
+- Timekeeping: LPC2148 internal RTC.
+- Expiry calculation: Date-aware calculation with midnight rollover handling.
+
+**Implementation note:** The current OTP-generation algorithm uses RTC-derived arithmetic. It is not a cryptographically secure random-number generator or a standards-compliant TOTP/HOTP implementation.
+
+### 3.3 EEPROM-Based User Storage
+
+The AT25LC512 SPI EEPROM is used to retain user information and account-related data.
+
+The reviewed firmware supports up to four user records.
+
+### 3.4 GSM-Based Remote Access Management
+
+The firmware supports SMS commands to block and unblock registered user accounts.
+
+Supported command formats:
+
+```text
+BLOCK 1234
+BLOCK U1234
+UNBLOCK 1234
+UNBLOCK U1234
+```
+
+The numbers shown are examples of command formats, not actual credentials.
+
+The firmware checks the SMS sender's registered mobile number against the target user's registered mobile number before processing the request.
+
+### 3.5 Failed-Password Protection
+
+The reviewed firmware defines:
+
+| Parameter | Configuration |
+|---|---:|
+| Maximum password attempts | 3 |
+| Password lockout duration | 120 seconds |
+| Maximum registered users | 4 |
+
+### 3.6 Interrupt-Based User Management
+
+An external push-button switch connected to EINT1 initiates the user-management request.
+
+The interrupt service routine sets a request flag. The main application processes the requested operation.
+
+### 3.7 Motor-Based Door Demonstration
+
+An L293D motor driver controls the DC motor to demonstrate the door-opening and door-closing sequence.
+
+The reviewed firmware uses timed operation rather than physical door-position feedback.
+
+---
+
+## 4. System Architecture
+
+The LPC2148 is the central controller connecting the input, display, communication, memory, timekeeping, and motor-control sections.
+
+```text
+                  +----------------------+
+                  |      USER INPUT      |
+                  |   4x4 Matrix Keypad  |
+                  +----------+-----------+
+                             |
+                             v
++----------------+  +-------------------------+  +----------------+
+| 16x2 LCD       |<-> LPC2148 ARM7 Controller |<->| AT25LC512      |
+| Display        |  |                         |  | SPI EEPROM     |
++----------------+  |                         |  +----------------+
+                    |                         |
++----------------+  |                         |  +----------------+
+| GSM SIMCom     |<-> UART0                   |<->| Internal RTC   |
+| A7662 Module   |  |                         |  | Timekeeping    |
++----------------+  |                         |  +----------------+
+                    |                         |
++----------------+  |                         |
+| Push Switch    |->| EINT1                   |
+| User Management|  |                         |
++----------------+  +------------+------------+
+                                 |
+                                 v
+                       +-------------------+
+                       |   L293D DRIVER    |
+                       +---------+---------+
+                                 |
+                                 v
+                       +-------------------+
+                       |     DC MOTOR      |
+                       | Door Demonstrator |
+                       +-------------------+
+```
+
+### System Architecture Description
+
+| Section | Function |
+|---|---|
+| LPC2148 | Main processing and system control |
+| Keypad | User ID, password, and OTP input |
+| LCD | User instructions and status display |
+| GSM | OTP delivery and SMS command reception |
+| SPI EEPROM | Persistent user information storage |
+| Internal RTC | OTP timestamp and expiry checking |
+| EINT1 Switch | User-management request |
+| L293D | DC motor direction control |
+| DC Motor | Door-lock mechanism demonstration |
+
+---
+
+## 5. Hardware Requirements
+
+| Component | Model / Specification | Purpose |
+|---|---|---|
+| Microcontroller | NXP LPC2148 | Main system controller |
+| GSM Module | SIMCom A7662 | SMS communication |
+| LCD | 16×2 alphanumeric | Display and status |
+| Keypad | 4×4 matrix | User input |
+| EEPROM | AT25LC512 | Non-volatile storage |
+| Motor Driver | L293D | Motor direction control |
+| Actuator | DC Motor | Door demonstration |
+| Switch | Push-button switch | External interrupt input |
+| Power Supply | As required by each module | Circuit operation |
+| Crystal | 12 MHz | Microcontroller clock source |
+
+---
+
+## 6. Pin Mapping and Hardware Connections
+
+The following connections represent the confirmed project pin mapping.
+
+### 6.1 LCD – 16×2, 8-Bit Mode
+
+| LCD Signal | LPC2148 Pin |
+|---|---|
+| D0 | P0.8 |
+| D1 | P0.9 |
+| D2 | P0.10 |
+| D3 | P0.11 |
+| D4 | P0.12 |
+| D5 | P0.13 |
+| D6 | P0.14 |
+| D7 | P0.15 |
+| RS | P0.16 |
+| RW | P0.17 |
+| EN | P0.18 |
+| VSS | Ground |
+| VDD | Rated LCD supply |
+| VEE | Contrast adjustment |
+
+### 6.2 4×4 Matrix Keypad
+
+| Keypad Signal | LPC2148 Pin |
+|---|---|
+| Row 1 | P1.16 |
+| Row 2 | P1.17 |
+| Row 3 | P1.18 |
+| Row 4 | P1.19 |
+| Column 1 | P1.20 |
+| Column 2 | P1.21 |
+| Column 3 | P1.22 |
+| Column 4 | P1.23 |
+
+### 6.3 SIMCom A7662 GSM Module – UART0
+
+| LPC2148 Pin | Signal | GSM Pin |
+|---|---|---|
+| P0.0 | TXD0 | RXD |
+| P0.1 | RXD0 | TXD |
+| GND | Ground | GND |
+
+UART configuration:
+
+- Baud rate: 9600.
+- Data bits: 8.
+- Parity: None.
+- Stop bits: 1.
+- Communication: UART0.
+
+TX and RX connections must be crossed.
+
+**Power precaution:** Verify the exact power-supply and logic-level requirements of the A7662 carrier board. Do not assume direct 5 V compatibility.
+
+### 6.4 AT25LC512 EEPROM – SPI0
+
+| EEPROM Signal | LPC2148 Pin |
+|---|---|
+| CS | P0.7 |
+| SI / MOSI | P0.6 |
+| SO / MISO | P0.5 |
+| SCK | P0.4 |
+| VCC | 3.3 V |
+| GND | Common Ground |
+
+The EEPROM is connected using the LPC2148 SPI0 peripheral.
+
+WP and HOLD must be connected according to the EEPROM datasheet and the actual board design.
+
+### 6.5 L293D Motor Driver
+
+| L293D Signal | Connection |
+|---|---|
+| 1A | LPC2148 P0.20 |
+| 2A | LPC2148 P0.21 |
+| EN1,2 | 5 V as per confirmed board wiring |
+| 1Y | DC motor terminal 1 |
+| 2Y | DC motor terminal 2 |
+| VCC1 | Logic supply |
+| VCC2 | Motor supply |
+| GND | Common Ground |
+
+Verify the actual L293D supply connections and motor current requirements against the datasheet and physical circuit.
+
+### 6.6 External Switch – EINT1
+
+| Signal | LPC2148 Pin |
+|---|---|
+| Push-button switch | P0.3 / EINT1 |
+
+The firmware configures EINT1 for falling-edge detection.
+
+---
+
+## 7. Clock and Communication Configuration
+
+| Parameter | Configuration |
+|---|---:|
+| External Crystal | 12 MHz |
+| CPU Clock (CCLK) | 60 MHz |
+| Peripheral Clock (PCLK) | 15 MHz |
+| GSM UART | UART0 |
+| UART Baud Rate | 9600 |
+| UART Format | 8-N-1 |
+| EEPROM Interface | SPI0 |
+| EEPROM SPI Clock Divider | 14 |
+| LCD Interface | 8-bit GPIO |
+| RTC | Internal LPC2148 RTC |
+
+The clock values are defined in the project configuration. Verify the actual PLL and peripheral-clock setup on the target hardware.
+
+---
+
+## 8. Software Architecture and Source Files
+
+The project uses a modular Embedded C architecture.
+
+| File | Responsibility |
+|---|---|
+| main.c | Main application and peripheral initialization |
+| lcd.c / lcd.h | LCD driver |
+| Keypad.c / kpm.h | Matrix keypad scanning |
+| gsm.c / gsm.h | GSM AT commands and SMS processing |
+| uart.c / uart.h | UART0 communication |
+| spi.c / spi.h | SPI0 communication |
+| spi_eeprom.c / spi_eeprom.h | EEPROM read/write and verification |
+| otp.c / otp.h | OTP generation and expiry verification |
+| rtc.c / rtc.h | Internal RTC functions |
+| user.c / user.h | User authentication and management |
+| door.c / door.h | Door motor-control sequence |
+| eint.c / eint.h | External interrupt handling |
+| switch.c / switch.h | Switch initialization |
+| delay.c / delay.h | Delay functions |
+| secureentry_config.h | Clock and application configuration |
+
+### Software Design
+
+The software separates peripheral drivers from application-level operations.
+
+- Peripheral drivers handle hardware communication.
+- Authentication modules manage user credentials and OTP validation.
+- GSM modules handle modem communication and SMS processing.
+- The main application coordinates the overall system workflow.
+
+This organization improves code readability, debugging, maintenance, and future enhancement.
+
+---
+
+## 9. Working Principle
+
+### Step 1: System Initialization
+
+When the system is powered ON, the LPC2148 initializes the LCD, keypad, RTC, switch, EINT1, UART0, SPI0, EEPROM, door-control module, and GSM modem.
+
+The firmware checks GSM initialization and network status.
+
+### Step 2: User Authentication
+
+The user enters the registered User ID and password through the keypad.
+
+The system retrieves the corresponding user record from EEPROM and checks the account status and password.
+
+If the password is incorrect, the system denies access and applies the configured failed-attempt protection.
+
+### Step 3: OTP Generation
+
+After successful password authentication, the OTP module generates a six-digit OTP.
+
+The OTP generation time is recorded using the internal RTC.
+
+### Step 4: OTP Transmission
+
+The LPC2148 communicates with the A7662 GSM module through UART0.
+
+The GSM module sends the generated OTP to the user's registered mobile number through SMS.
+
+### Step 5: OTP Verification
+
+The user enters the received OTP through the keypad.
+
+The controller verifies the OTP value and checks whether the configured 60-second validity period has elapsed.
+
+If the OTP is incorrect or expired, access is denied.
+
+### Step 6: Door Unlocking
+
+If authentication succeeds, the LPC2148 activates the L293D motor driver.
+
+The reviewed firmware uses this timed sequence:
+
+| Operation | Configured Duration |
+|---|---:|
+| Opening motor drive | Approximately 2 seconds |
+| Door-open holding interval | Approximately 10 seconds |
+| Closing motor drive | Approximately 2 seconds |
+
+These are software timings. The current implementation does not use door-position feedback sensors.
+
+### Step 7: Remote SMS Management
+
+The GSM module receives supported BLOCK and UNBLOCK commands.
+
+The firmware checks the sender's registered mobile number against the target user's registered mobile number before processing the command.
+
+- BLOCK changes the target user's status to blocked and can cancel an active OTP for that user.
+- UNBLOCK restores the user to active status and clears relevant failed-attempt and block counters.
+
+The system sends acknowledgement messages for supported operations.
+
+---
+
+## 10. Authentication Configuration
+
+| Parameter | Value |
+|---|---:|
+| Maximum Users | 4 |
+| User ID Length | 4 characters |
+| Password Length | 4 characters |
+| OTP Length | 6 digits |
+| OTP Minimum | 100000 |
+| OTP Maximum | 999999 |
+| OTP Validity | 60 seconds |
+| Maximum Password Attempts | 3 |
+| Password Lockout | 120 seconds |
+| Administrator Maximum Attempts | 3 |
+| Administrator Lockout | 60 seconds |
+
+These values describe the reviewed source-code configuration and may be changed through the relevant application definitions.
+
+---
+
+## 11. EEPROM Storage
+
+The AT25LC512 provides 512 Kbit (64 KB) of non-volatile memory.
+
+The reviewed firmware uses EEPROM storage for user records and related information.
+
+| Parameter | Configuration |
+|---|---|
+| EEPROM Device | AT25LC512 |
+| Total Capacity | 512 Kbit / 64 KB |
+| User Records | Up to 4 |
+| User ID Length | 4 characters |
+| Password Length | 4 characters |
+| User Slot Size | 0x10 bytes |
+| User Initialization Marker | 0x0040 |
+| Administrator Data Area | 0x0050 onwards |
+| Mobile Data Area | 0x0055 onwards |
+| Mobile Number Storage Base | 0x0060 |
+
+The EEPROM driver includes write-enable handling, status polling with bounded timeout, and readback verification.
+
+The EEPROM must be supplied within its specified operating-voltage range. The project specification identifies 3.3 V operation.
+
+---
+
+## 12. Build and Flashing Instructions
+
+### Development Requirements
+
+| Tool | Purpose |
+|---|---|
+| Keil µVision4 | Embedded C development and compilation |
+| Flash Magic | LPC2148 flash programming |
+| LPC2148 Development Board | Hardware target |
+| USB-to-UART / ISP Interface | Programming communication |
+| SIMCom A7662 | GSM communication |
+| 3.3 V Supply | EEPROM power supply |
+
+### Build Procedure
+
+1. Clone the GitHub repository.
+2. Open the Keil project file in Keil µVision4.
+3. Verify the selected target device is LPC2148.
+4. Confirm that the required source and header files are included.
+5. Verify the clock configuration.
+6. Build the project using F7.
+7. Check compiler and linker messages.
+8. Confirm successful HEX generation.
+
+### Flashing Procedure
+
+1. Connect the LPC2148 board to the programming interface.
+2. Put the board into ISP programming mode as required.
+3. Open Flash Magic.
+4. Select the correct LPC2148 device.
+5. Configure the appropriate COM port and baud rate.
+6. Select the generated HEX file.
+7. Execute the erase and programming operation.
+8. Reset the board.
+9. Observe the LCD and test the application.
+
+**Note:** Keep the supplied STARTUP.S file unchanged unless a specific startup modification is required and separately validated.
+
+---
+
+## 13. Build Verification
+
+The archived Keil build log for the reviewed project records the following result:
+
+| Build Parameter | Result |
+|---|---:|
+| Code Size | 31,368 bytes |
+| RO-data | 384 bytes |
+| RW-data | 72 bytes |
+| ZI-data | 2,464 bytes |
+| Errors | 0 |
+| Warnings | 0 |
+| HEX Generation | Successful |
+
+**Build status: Successful**
+
+This result confirms successful compilation and linking of the reviewed source project. It does not independently confirm successful operation of every connected hardware component.
+
+---
+
+## 14. Hardware Testing and Verification
+
+The following test cases should be completed on the actual LPC2148 hardware.
+
+| No. | Test Case | Expected Result |
+|---|---|---|
+| 1 | Power ON | LCD initializes |
+| 2 | Keypad operation | Pressed keys are detected |
+| 3 | Correct User ID and password | Password authentication succeeds |
+| 4 | Incorrect password | Access is denied |
+| 5 | Three failed password attempts | Configured lockout is applied |
+| 6 | EEPROM read/write | User information is retained |
+| 7 | GSM initialization | Modem communication succeeds |
+| 8 | OTP transmission | SMS reaches registered mobile |
+| 9 | Correct OTP within validity | Authentication succeeds |
+| 10 | Incorrect OTP | Access is denied |
+| 11 | Expired OTP | Access is denied |
+| 12 | Motor operation | Opening and closing sequence is demonstrated |
+| 13 | BLOCK SMS | Target account becomes blocked |
+| 14 | UNBLOCK SMS | Target account becomes active |
+| 15 | EINT1 switch | User-management request is initiated |
+
+### Hardware Test Evidence
+
+Add the following evidence after completing the corresponding tests:
+
+- Photograph of the complete LPC2148 hardware setup.
+- Photograph of the LCD welcome and login screens.
+- Photograph of OTP SMS received on the mobile phone, with private information hidden.
+- Photograph of motor operation.
+- Keil build screenshot.
+- Flash Magic programming screenshot.
+- Hardware test observations.
+
+**Testing status:** Record actual hardware outcomes separately. Do not mark a test as passed until it has been physically performed and verified.
+
+---
+
+## 15. Security Considerations and Limitations
+
+### 15.1 OTP Generation
+
+The current implementation uses RTC-derived arithmetic to generate OTP values. This is not cryptographically secure random generation and should not be described as RFC-compliant TOTP/HOTP.
+
+A cryptographically secure OTP-generation method is recommended for production use.
+
+### 15.2 RTC Initialization
+
+The reviewed application contains a fallback date/time during RTC initialization if the retrieved date is invalid.
+
+For reliable deployment, a trusted time-setting or synchronization procedure should be implemented and verified.
+
+### 15.3 Door Position Feedback
+
+The current motor-control sequence uses fixed firmware delays. It does not use limit switches or Hall-effect sensors to confirm actual door position.
+
+### 15.4 Default Credentials
+
+Default user and administrator initialization values are present in the reviewed source code.
+
+They must be changed before deployment. Real credentials and mobile numbers must not be published in the public repository.
+
+### 15.5 GSM Availability
+
+GSM communication depends on:
+- Correct modem power supply.
+- SIM configuration.
+- Network registration.
+- Signal availability.
+- Supported network and SMS services.
+
+### 15.6 Production Deployment
+
+The project is an educational embedded-system prototype. A real access-control installation would require additional cybersecurity, tamper protection, power-failure recovery, door-position feedback, and safety validation.
+
+---
+
+## 16. Advantages
+
+1. Combines password authentication with mobile OTP verification.
+2. Provides a configurable time-limited OTP mechanism.
+3. Uses EEPROM for non-volatile user-information storage.
+4. Supports SMS-based remote user blocking and unblocking.
+5. Provides failed-password-attempt handling.
+6. Uses an LCD for clear system feedback.
+7. Demonstrates practical UART and SPI communication.
+8. Integrates keypad, RTC, external interrupts, and motor control.
+9. Uses a modular Embedded C software architecture.
+10. Provides a foundation for advanced embedded access-control development.
+
+---
+
+## 17. Applications
+
+The system architecture can be adapted for:
+
+- Home access-control prototypes.
+- Office entry-control demonstrations.
+- Laboratory access-control prototypes.
+- Restricted storage-room demonstrations.
+- Educational embedded-systems laboratories.
+- GSM-based security-system demonstrations.
+- Microcontroller-based electronic lock projects.
+
+Production installations require additional safety and security engineering.
+
+---
+
+## 18. Future Enhancements
+
+- Implement cryptographically secure OTP generation.
+- Introduce secure password hashing and credential protection.
+- Add physical door-position sensors.
+- Add tamper detection.
+- Implement trusted RTC synchronization.
+- Add event logging for successful and failed authentication.
+- Improve GSM communication error recovery.
+- Add watchdog-based fault recovery.
+- Expand the supported user database.
+- Develop a web or mobile-based administrator interface.
+
+---
+
+## 19. Conclusion
+
+SecureEntry OTP demonstrates the development of a GSM-based two-step time-limited door access-control system using the NXP LPC2148 ARM7 microcontroller.
+
+The project integrates password authentication, SMS-based OTP delivery, RTC-based expiry checking, SPI EEPROM storage, keypad interfacing, LCD display, UART communication, external interrupts, and DC motor control.
+
+It also demonstrates remote user access management through authorized SMS BLOCK and UNBLOCK commands.
+
+The reviewed Keil build log confirms successful compilation and linking with zero reported errors and warnings. Physical hardware validation should be documented separately using actual test observations.
+
+This project provides practical experience in Embedded C programming, ARM7 microcontroller architecture, peripheral interfacing, serial communication, non-volatile memory, and embedded security-system development.
+
+---
+
+## 20. References
+
+1. NXP Semiconductors – LPC214x User Manual.
+2. NXP Semiconductors – LPC2148 Datasheet.
+3. Microchip Technology / Atmel – AT25LC512 Serial EEPROM Datasheet.
+4. Texas Instruments – L293D Quadruple Half-H Driver Datasheet.
+5. SIMCom Wireless Solutions – A76XX Series AT Command Manual applicable to the specific A7662 module.
+6. Keil – µVision User Guide and ARM Compiler Documentation.
+7. Flash Magic – LPC2000 Flash Programming Documentation.
+8. SecureEntry OTP Project Specification – GSM-Based Two-Step Time-Limited Door Access Control System.
+
+---
+
+## 21. Author
+
+**J. Arun Kumar**  
+Department of Electrical and Electronics Engineering
+
+**GitHub Repository:**  
+`https://github.com/arunkumar-devlp/SecureEntry-OTP-LPC2148`
+
+---
+
+## 22. Documentation Maintenance
+
+This document describes the reviewed project implementation and its configured hardware connections.
+
+Update this documentation whenever changes are made to:
+- Hardware pin assignments.
+- Microcontroller clock configuration.
+- GSM module or AT commands.
+- OTP generation and validation.
+- EEPROM data organization.
+- Authentication rules.
+- Motor-control sequence.
+- Hardware test results.
+
+Keep the documentation consistent with the source code and actual hardware implementation.
