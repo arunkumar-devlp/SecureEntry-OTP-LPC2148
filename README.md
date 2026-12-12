@@ -119,14 +119,6 @@ The following functional tests are intended for project validation:
 - EEPROM read/write operations.
 - Keypad and LCD operation.
 
-Actual test results should be documented in `documentation/` after verification on the hardware.
-
-## 🔐 Security Notes
-
-- Do not publish real mobile numbers, passwords, OTPs or SIM credentials.
-- Register actual user details on the device rather than committing private information to the public repository.
-- Keep hardware-specific configuration and credentials out of public source files.
-
 ## 👨‍💻 Author
 
 **J Arun Kumar**
